@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="監視は作って終わりではなく、運用しながら育てるものです。運用定例に監視の見直しを組み込み、通知の棚卸しと改善を続ける仕組みの作り方を整理しました。">
+<link rel="icon" type="image/png" href="/avatar.png?v=20261114">
+<meta property="og:title" content="監視の見直しを続ける仕組み ― 運用定例で監視を育てる">
+<meta property="og:description" content="監視は作って終わりではなく、運用しながら育てるものです。運用定例に監視の見直しを組み込み、通知の棚卸しと改善を続ける仕組みの作り方を整理しました。">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://matsu-ops.com/blog/monitoring-review-routine.html">
+<link rel="canonical" href="https://matsu-ops.com/blog/monitoring-review-routine.html">
+<meta property="og:site_name" content="matsu-ops.com">
+<meta property="og:image" content="https://matsu-ops.com/avatar.png">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "監視の見直しを続ける仕組み ― 運用定例で監視を育てる",
+  "description": "監視は作って終わりではなく、運用しながら育てるものです。運用定例に監視の見直しを組み込み、通知の棚卸しと改善を続ける仕組みの作り方を整理しました。",
+  "datePublished": "2026-12-12",
+  "author": {
+    "@type": "Person",
+    "name": "運用設計の人",
+    "url": "https://matsu-ops.com/"
+  },
+  "image": "https://matsu-ops.com/avatar.png",
+  "mainEntityOfPage": "https://matsu-ops.com/blog/monitoring-review-routine.html"
+}
+</script>
+<title>監視の見直しを続ける仕組み ― 運用定例で監視を育てる</title>
+
+<style>
+body{
+  max-width:900px;
+  margin:auto;
+  padding:40px 20px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  line-height:1.9;
+  color:#333;
+  background:#fafafa;
+}
+
+article{
+  background:white;
+  padding:40px;
+  border-radius:20px;
+  box-shadow:0 10px 30px rgba(0,0,0,.05);
+}
+
+h1{
+  margin-bottom:10px;
+}
+
+.date{
+  color:#888;
+  margin-bottom:30px;
+}
+
+h2{
+  margin-top:40px;
+  margin-bottom:15px;
+}
+
+pre{
+  background:#f5f5f5;
+  padding:15px;
+  border-radius:10px;
+  overflow:auto;
+}
+
+a{
+  color:#0066cc;
+}
+
+.back{
+  display:inline-block;
+  margin-top:40px;
+}
+
+.article-figure{
+  margin:30px 0;
+}
+
+.article-figure img{
+  width:100%;
+  height:auto;
+  display:block;
+  border-radius:10px;
+}
+
+.article-figure figcaption{
+  font-size:.85em;
+  color:#888;
+  text-align:center;
+  margin-top:8px;
+}
+
+.tags{
+  margin:-15px 0 30px;
+}
+
+.tag{
+  display:inline-block;
+  background:#eef4fb;
+  color:#0066cc;
+  border-radius:999px;
+  padding:2px 14px;
+  margin:0 8px 8px 0;
+  font-size:.85em;
+  text-decoration:none;
+}
+</style>
+</head>
+
+<body>
+
+<article>
+
+<h1>監視の見直しを続ける仕組み ― 運用定例で監視を育てる</h1>
+
+<p class="date">2026.12.12</p>
+
+<p class="tags">
+<a class="tag" href="tag-operations-design.html">運用設計</a>
+<a class="tag" href="tag-operations-improvement.html">業務改善</a>
+</p>
+
+
+<p>監視の設計は、監視項目を決めて通知を設定した時点で終わりではありません。システムは変わり、利用のされ方も変わり、運用する人の顔ぶれも変わります。最初はちょうどよかった監視が、半年も経つと「鳴りすぎる」「肝心なものが鳴らない」「鳴っても誰も動かない」といった状態にずれていくことは珍しくありません。</p>
+<p>このずれを防ぐには、見直しを誰かの気づきや空いた時間に任せず、運用の定例の中に組み込むことが大切です。本記事では、監視の見直しを続ける仕組みをどう作るかを、運用定例の回し方を中心に整理します。</p>
+
+<figure class="article-figure">
+<img src="images/monitoring-review-routine-overview.svg" alt="監視画面を囲んで運用定例を行う様子と、見直しを繰り返す循環の矢印">
+<figcaption>監視の見直しは、運用定例の中で繰り返し回す仕組みにします。</figcaption>
+</figure>
+
+<h2>監視は作った直後が一番「正しい」わけではない</h2>
+<p>監視項目の多くは、設計時点の想定をもとに決められます。どのくらいの負荷で異常とみなすか、どの通知が本当に対応を必要とするかは、実際に運用してみないと分からない部分が大きいものです。想定と現実の差は、運用を始めてから少しずつ見えてきます。</p>
+<p>ところが、運用が始まると日々の対応に追われ、監視そのものを見直す機会は後回しになりがちです。通知が多すぎても「そういうものだ」と慣れてしまい、逆に検知できなかった障害があっても、その場の対応で終わってしまいます。見直しのきっかけが偶然に頼る形だと、監視は少しずつ現場の実態から離れていきます。</p>
+<p>だからこそ、見直しを「思いついたときにやること」ではなく、決まった場で決まった観点で確認することにしておく必要があります。その場として一番使いやすいのが、すでに回っている運用定例です。</p>
+
+<h2>運用定例に監視の見直しを組み込む</h2>
+<p>新しい会議を増やす必要はありません。既存の運用定例のアジェンダに、監視に関する確認を定型の項目として入れるだけで十分です。大切なのは、毎回同じ観点で短く確認し、必要なものだけを深掘りする形にすることです。</p>
+<p>確認する観点は、大きく三つに絞ると回しやすくなります。一つ目は、期間中に鳴った通知の傾向です。対応が必要だったものと、そうでなかったものの割合を見ます。二つ目は、検知できなかった事象です。利用者からの申告や別の経路で気づいた障害があれば、監視で拾えたはずかどうかを確認します。三つ目は、環境の変化です。構成の変更や新しい機能の追加など、監視対象そのものが変わっていないかを見ます。</p>
+<p>この三つを毎回確認するだけでも、「鳴りすぎ」「鳴らなさすぎ」「対象のずれ」という監視の劣化の主な形を早い段階で捉えられます。数字を細かく分析することよりも、変化に気づくきっかけを定期的に作ることの方が重要です。</p>
+
+<h2>通知の棚卸しは「対応したかどうか」で判断する</h2>
+<p>見直しの中でも中心になるのが通知の棚卸しです。ここで判断の軸になるのは、通知の重要度を頭の中で考えることではなく、実際にその通知を受けて誰かが対応したかどうかです。</p>
+<p>期間中に何度も鳴りながら毎回「様子見」で終わっている通知は、閾値が実態に合っていないか、そもそも通知ではなく記録として残せばよいものの可能性があります。逆に、鳴る回数は少なくても毎回対応が発生している通知は、監視として機能している証拠です。残すべきものと見直すべきものの区別は、対応の記録が一番正直に教えてくれます。</p>
+<p>棚卸しの結果として、通知を止める、閾値を緩める、通知先や時間帯を変えるといった調整を行います。ここで注意したいのは、一度に大きく変えすぎないことです。変更したら次の定例で結果を確認する、という小さな循環を回す方が、監視の精度は安定して上がっていきます。</p>
+
+<figure class="article-figure">
+<img src="images/monitoring-review-routine-cycle.svg" alt="チェックリスト、グラフ、通知のベル、育つ植物を循環の矢印でつないだ改善サイクル">
+<figcaption>棚卸し、調整、確認を小さく繰り返すことで、監視は少しずつ育ちます。</figcaption>
+</figure>
+
+<h2>見直しの記録を残し、判断の理由を共有する</h2>
+<p>監視の調整は、理由とセットで記録しておくことが大切です。なぜ閾値を変えたのか、なぜ通知を止めたのかが残っていないと、担当者が代わったときに「念のため戻しておこう」となり、せっかくの改善が巻き戻ってしまいます。</p>
+<p>記録は立派な文書である必要はありません。定例の議事メモに、日付、対象、変更内容、理由を数行残す程度で十分です。後から見た人が「この判断はどういう経緯だったか」を追えることが目的です。</p>
+<p>また、見直しの判断を一人で抱え込まないことも重要です。通知を受けて対応する人、システムの変更を行う人、利用者への影響を判断する人では、見えている景色が違います。定例の場でそれぞれの視点を合わせることで、監視の調整が現場の実感と合ったものになります。</p>
+
+<h2>見直しを続けるための小さな工夫</h2>
+<p>仕組みを作っても、負担が大きいと続きません。続けるための工夫として、まず確認の材料を集める作業を軽くしておくことが挙げられます。通知の件数や対応の有無が一覧で見られる状態にしておけば、定例の準備に時間を取られずに済みます。</p>
+<p>次に、毎回すべてを見直そうとしないことです。気になる通知を数件取り上げて判断するだけでも、積み重なれば大きな改善になります。完璧な棚卸しを一度やるより、小さな見直しを止めずに続ける方が、監視の品質は保たれます。</p>
+<p>そして、改善の成果を定例で共有することです。通知の件数が減った、対応が必要な通知の割合が上がったといった変化が見えると、見直しを続ける意味がチームに伝わります。監視を育てる活動は、成果が見えるほど続きやすくなります。</p>
+
+<p>なお、見直しの場では「監視を増やす」判断と同じくらい、「監視をやめる」判断も大切です。役割を終えた監視を残し続けると、通知の総量が増え、本当に見るべきものが埋もれてしまいます。増やすことと減らすことの両方を定例で扱うことで、監視全体のバランスが保たれます。</p>
+
+<h2>まとめ</h2>
+<p>監視は、設計して設定した時点が完成形ではありません。運用しながら実態とのずれを見つけ、少しずつ調整していくことで、初めて現場に合ったものになります。その調整を偶然に任せず、運用定例の中に定型の確認として組み込むことが、監視を育て続ける一番確実な方法です。</p>
+<p>鳴った通知の傾向、検知できなかった事象、環境の変化。この三つを定期的に確認し、対応の記録をもとに通知を棚卸しし、判断の理由を残す。小さな循環を止めずに回すことが、信頼できる監視運用につながります。</p>
+
+
+<a class="back" href="/blog/">
+← Blog一覧へ戻る
+</a>
+
+</article>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "bded529524944bcaa276ba601097c100"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
