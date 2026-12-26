@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="個人サイトでも、ドメインを悪用されればなりすましメールや偽ページへの誘導に使われます。SPF・DKIM・DMARC、DNSSEC、二要素認証まで、無料でできる対策を優先順位の高い順に整理しました。">
+<link rel="icon" type="image/png" href="/avatar.png?v=20261114">
+<meta property="og:title" content="個人サイトのセキュリティを無料で固める ― なりすまし対策のDNS設定、DNSSEC、二要素認証まで">
+<meta property="og:description" content="個人サイトでも、ドメインを悪用されればなりすましメールや偽ページへの誘導に使われます。SPF・DKIM・DMARC、DNSSEC、二要素認証まで、無料でできる対策を優先順位の高い順に整理しました。">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://matsu-ops.com/blog/personal-site-security.html">
+<link rel="canonical" href="https://matsu-ops.com/blog/personal-site-security.html">
+<meta property="og:site_name" content="matsu-ops.com">
+<meta property="og:image" content="https://matsu-ops.com/avatar.png">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "個人サイトのセキュリティを無料で固める ― なりすまし対策のDNS設定、DNSSEC、二要素認証まで",
+  "description": "個人サイトでも、ドメインを悪用されればなりすましメールや偽ページへの誘導に使われます。SPF・DKIM・DMARC、DNSSEC、二要素認証まで、無料でできる対策を優先順位の高い順に整理しました。",
+  "datePublished": "2026-12-26",
+  "author": {
+    "@type": "Person",
+    "name": "運用設計の人",
+    "url": "https://matsu-ops.com/"
+  },
+  "image": "https://matsu-ops.com/avatar.png",
+  "mainEntityOfPage": "https://matsu-ops.com/blog/personal-site-security.html"
+}
+</script>
+<title>個人サイトのセキュリティを無料で固める ― なりすまし対策のDNS設定、DNSSEC、二要素認証まで</title>
+
+<style>
+body{
+  max-width:900px;
+  margin:auto;
+  padding:40px 20px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  line-height:1.9;
+  color:#333;
+  background:#fafafa;
+}
+
+article{
+  background:white;
+  padding:40px;
+  border-radius:20px;
+  box-shadow:0 10px 30px rgba(0,0,0,.05);
+}
+
+h1{
+  margin-bottom:10px;
+}
+
+.date{
+  color:#888;
+  margin-bottom:30px;
+}
+
+h2{
+  margin-top:40px;
+  margin-bottom:15px;
+}
+
+pre{
+  background:#f5f5f5;
+  padding:15px;
+  border-radius:10px;
+  overflow:auto;
+}
+
+a{
+  color:#0066cc;
+}
+
+.back{
+  display:inline-block;
+  margin-top:40px;
+}
+
+.article-figure{
+  margin:30px 0;
+}
+
+.article-figure img{
+  width:100%;
+  height:auto;
+  display:block;
+  border-radius:10px;
+}
+
+.article-figure figcaption{
+  font-size:.85em;
+  color:#888;
+  text-align:center;
+  margin-top:8px;
+}
+
+.tags{
+  margin:-15px 0 30px;
+}
+
+.tag{
+  display:inline-block;
+  background:#eef4fb;
+  color:#0066cc;
+  border-radius:999px;
+  padding:2px 14px;
+  margin:0 8px 8px 0;
+  font-size:.85em;
+  text-decoration:none;
+}
+</style>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9266479825432186" crossorigin="anonymous"></script>
+</head>
+
+<body>
+
+<article>
+
+<h1>個人サイトのセキュリティを無料で固める ― なりすまし対策のDNS設定、DNSSEC、二要素認証まで</h1>
+
+<p class="date">2026.12.26</p>
+
+<p class="tags">
+<a class="tag" href="tag-site-operation.html">サイト運営</a>
+</p>
+
+<p>個人サイトは、攻撃の対象になるほど大きくない。そう考えてセキュリティ対策を後回しにしていないでしょうか。私も最初はそうでした。静的サイトならサーバーを乗っ取られる心配もないし、守るべき個人情報も置いていない。けれど、独自ドメインを持った時点で、守るべきものは確実に増えています。</p>
+<p>ドメインは、サイトの住所であり、メールの差出人であり、検索エンジンや読者からの信頼の置き場所です。ここを悪用されると、自分が何もしていなくても、自分の名前で迷惑メールが送られたり、読者が偽のページへ誘導されたりします。逆に言えば、個人サイトのセキュリティは、高価な製品を買う話ではなく、ドメインとアカウントの設定を正しく固める話です。この記事では、無料の範囲でできる対策を、優先順位の高い順に整理します。</p>
+
+<figure class="article-figure">
+<img src="images/personal-site-security-overview.svg" alt="個人サイトを盾と鍵で守る様子">
+<figcaption>個人サイトで守る中心は、サーバーではなくドメインとアカウントです。</figcaption>
+</figure>
+
+<h2>まずアカウントを固める ― 入口はサイトではなく管理画面</h2>
+<p>静的サイトの改ざん経路で最も現実的なのは、サイトそのものへの攻撃ではなく、管理アカウントの乗っ取りです。コードを置くサービス、DNSを管理するサービス、ドメインを登録したサービス。このどれか一つに入られれば、表示内容の書き換えも、アクセス先の差し替えもできてしまいます。</p>
+<p>対策の基本は二要素認証です。パスワードが漏れても、もう一つの確認がなければ入れない状態を作ります。あわせて、パスワードはサービスごとに変え、使い回さないこと。復旧用のコードが発行されるサービスでは、それを安全な場所に保管しておくことも大切です。二要素認証を設定したのに、機種変更で自分が入れなくなる、という事故は個人運用では珍しくありません。</p>
+<p>もう一つ見落としやすいのが、連携済みアプリやアクセストークンの棚卸しです。試しに連携したまま使っていないものは、入口を増やしているだけです。年に一度でよいので、連携一覧を開いて不要なものを外す習慣をつけると安心です。</p>
+
+<h2>メールのなりすましを止める ― SPF、DKIM、DMARCの役割</h2>
+<p>独自ドメインを持つと、そのドメインを差出人に偽装したメールを第三者が送れるようになります。自分ではメールを送っていなくても、です。これを止めるのが、SPF、DKIM、DMARCという三つの仕組みです。</p>
+<p>SPFは、そのドメインのメールを送ってよいサーバーをDNSに宣言するものです。DKIMは、送信メールに電子署名を付け、受信側がDNSの公開鍵で本物かどうかを確かめられるようにするものです。そしてDMARCは、SPFとDKIMの確認に失敗したメールをどう扱ってほしいかを受信側へ伝える宣言です。隔離してほしいのか、受け取りを拒否してほしいのかを、ドメインの持ち主が指定できます。</p>
+<p>進め方のコツは、段階を踏むことです。最初は様子見の宣言から始め、正規のメールが問題なく通ることを確認してから、徐々に厳しい扱いへ移します。いきなり拒否を指定すると、設定漏れがあった場合に自分の正規メールまで届かなくなります。メールをまったく送らないドメインでも、送らないことを宣言する設定ができます。使っていないからこそ、なりすましに使われないよう塞いでおく価値があります。</p>
+
+<figure class="article-figure">
+<img src="images/personal-site-security-email.svg" alt="正規のメールは検証を通り、なりすましメールは止められる様子">
+<figcaption>SPF、DKIM、DMARCは、メールの差出人が本物かを確かめるための宣言です。</figcaption>
+</figure>
+
+<h2>DNSそのものを守る ― DNSSECとレコードの棚卸し</h2>
+<p>サイトへのアクセスもメールの認証も、土台はDNSの応答です。ここが偽装されると、読者は正しいドメインを入力しても偽のサーバーへ案内されてしまいます。DNSSECは、DNSの応答に署名を付け、改ざんされていないことを確かめられるようにする仕組みです。DNSを管理するサービス側で有効化できることが多く、個人サイトでも無料で使える場合があります。</p>
+<p>あわせてやりたいのが、DNSレコードの棚卸しです。試行錯誤の過程で追加したままのレコード、もう使っていない外部サービス向けのレコードが残っていると、思わぬ入口になります。ただし、検索エンジンへの所有権確認など、消すと困るレコードもあります。何のために追加したかをメモしておくと、棚卸しのときに判断に迷いません。設定した理由を残すことは、運用設計の基本そのものです。</p>
+
+<h2>HTTPSと公開範囲を確認する ― うっかり公開を防ぐ</h2>
+<p>HTTPSは今や前提です。証明書の自動発行と更新が使える構成にし、HTTPでアクセスされた場合もHTTPSへ転送される設定にしておきます。証明書の期限切れは、個人サイトでよくある「ある日突然警告が出る」原因の一つです。自動更新に任せられる部分は任せ、手作業の更新期限を作らないことが大切です。</p>
+<p>もう一つは、公開してよいものだけを公開しているかの確認です。コードを置くリポジトリに、APIキーやパスワードを書き込んでいないか。下書きや作業メモがそのまま公開範囲に入っていないか。公開前に一度、自分のサイトを第三者の目で検索してみると、意図しない情報が見つかることがあります。秘密情報は、後から消しても履歴に残る場合があるため、最初から入れないことが何よりの対策です。</p>
+
+<h2>無料で続けられる運用にする ― 点検を習慣に組み込む</h2>
+<p>ここまでの対策は、どれも無料の範囲でできます。費用がかかるのはドメイン代くらいで、あとは設定と習慣の問題です。大切なのは、一度固めて終わりにしないことです。ドメインの自動更新を有効にしておくこと。更新期限と支払い方法を年に一度確認すること。アカウントの連携とDNSレコードを定期的に棚卸しすること。</p>
+<p>個人サイトのセキュリティは、完璧を目指すものではありません。なりすましの宣言を出し、アカウントの入口を絞り、DNSとHTTPSを正しく保つ。その積み重ねで、悪用される可能性は大きく下がります。運用設計の仕事でも同じですが、守る仕組みは作ることより、続けられる形にすることの方が難しいものです。無理のない点検のリズムを作ることが、個人サイトを長く安心して運営する一番の近道だと思います。</p>
+
+
+<a class="back" href="/blog/">
+← Blog一覧へ戻る
+</a>
+
+</article>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "bded529524944bcaa276ba601097c100"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
