@@ -3,17 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="GitHub PagesとCloudflare Registrarを使って、個人ポートフォリオサイトに独自ドメイン matsu-ops.com を設定した手順と学びをまとめました。">
+<meta name="description" content="GitHub PagesにCloudflare Registrarで取得した独自ドメインを設定する手順を、実際のDNSレコード例、DNS onlyにする理由、CNAMEファイル、Enforce HTTPS、digでの確認方法、つまずきの直し方とコスト内訳までまとめました。">
 <link rel="icon" type="image/png" href="/avatar.png?v=20261114">
-<meta property="og:title" content="GitHub Pagesで独自ドメインを設定した話">
-<meta property="og:description" content="GitHub PagesとCloudflare Registrarを使って、個人ポートフォリオサイトに独自ドメイン matsu-ops.com を設定した手順と学びをまとめました。">
+<meta property="og:title" content="GitHub Pagesに独自ドメインを設定する手順 ― Cloudflare DNSのレコード例とHTTPS化まで">
+<meta property="og:description" content="GitHub PagesにCloudflare Registrarで取得した独自ドメインを設定する手順を、実際のDNSレコード例、DNS onlyにする理由、CNAMEファイル、Enforce HTTPS、digでの確認方法、つまずきの直し方とコスト内訳までまとめました。">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://matsu-ops.com/blog/first-post.html">
 <link rel="canonical" href="https://matsu-ops.com/blog/first-post.html">
 <meta property="og:site_name" content="matsu-ops.com">
 <meta property="og:image" content="https://matsu-ops.com/avatar.png">
 <meta name="twitter:card" content="summary">
-<title>GitHub Pagesで独自ドメインを設定した話</title>
+<title>GitHub Pagesに独自ドメインを設定する手順 ― Cloudflare DNSのレコード例とHTTPS化まで</title>
 
 <style>
 body{
@@ -45,6 +45,51 @@ h1{
 h2{
   margin-top:40px;
   margin-bottom:15px;
+}
+
+h3{
+  margin-top:28px;
+  margin-bottom:10px;
+}
+
+code{
+  background:#f0f0f0;
+  padding:1px 6px;
+  border-radius:4px;
+  font-size:.92em;
+  word-break:break-all;
+}
+
+pre code{
+  background:none;
+  padding:0;
+}
+
+.table-wrap{
+  overflow-x:auto;
+  margin:20px 0;
+}
+
+table{
+  border-collapse:collapse;
+  width:100%;
+  margin:20px 0;
+  font-size:.95em;
+}
+
+.table-wrap table{
+  margin:0;
+}
+
+th,td{
+  border:1px solid #ddd;
+  padding:8px 12px;
+  text-align:left;
+  vertical-align:top;
+}
+
+th{
+  background:#f5f8fc;
 }
 
 pre{
@@ -129,9 +174,10 @@ a{
 {
   "@context": "https://schema.org",
   "@type": "BlogPosting",
-  "headline": "GitHub Pagesで独自ドメインを設定した話",
-  "description": "GitHub PagesとCloudflare Registrarを使って、個人ポートフォリオサイトに独自ドメイン matsu-ops.com を設定した手順と学びをまとめました。",
+  "headline": "GitHub Pagesに独自ドメインを設定する手順 ― Cloudflare DNSのレコード例とHTTPS化まで",
+  "description": "GitHub PagesにCloudflare Registrarで取得した独自ドメインを設定する手順を、実際のDNSレコード例、DNS onlyにする理由、CNAMEファイル、Enforce HTTPS、digでの確認方法、つまずきの直し方とコスト内訳までまとめました。",
   "datePublished": "2026-06-12",
+  "dateModified": "2026-12-29",
   "author": {
     "@type": "Person",
     "name": "運用設計の人",
@@ -156,120 +202,190 @@ a{
 
 <article>
 
-<h1>GitHub Pagesで独自ドメインを設定した話</h1>
+<h1>GitHub Pagesに独自ドメインを設定する手順 ― Cloudflare DNSのレコード例とHTTPS化まで</h1>
 
-<p class="date">2026.06.12</p>
+<p class="date">2026.06.12 ― 2026.12.29更新</p>
 <p class="tags">
 <a class="tag" href="tag-site-operation.html">サイト運営</a>
 </p>
 
-
-<p>
-個人ポートフォリオサイトを作成するにあたり、
-GitHub PagesとCloudflare Registrarを利用して
-独自ドメインを設定しました。
-</p>
-
-<p>
-今回構築した構成は以下の通りです。
-</p>
-
-<pre>
-GitHub Pages
-      ↓
-Cloudflare DNS
-      ↓
-matsu-ops.com
-</pre>
+<p>個人サイトをGitHub Pagesで公開し、Cloudflare Registrarで取得した独自ドメイン matsu-ops.com でアクセスできるようにしました。作業そのものは画面の入力が中心で、所要時間も長くありません。ただ、DNSレコードの向き先を1つ間違えるだけで表示されず、しかも反映待ちなのか設定ミスなのかが画面からは判別しにくい作業でもあります。</p>
+<p>この記事は、このサイトの実際の構成を土台にした実践記録です。登録したDNSレコードの値、Cloudflare側でプロキシを切る理由、GitHub側のCustom domain設定とCNAMEファイル、Enforce HTTPSを有効にするまでの待ち方、digコマンドでの確認方法までを順に書きます。同じ構成で個人サイトを始める人が、つまずいたときに切り分けられる形を目指しました。</p>
 
 <figure class="article-figure">
 <img src="images/first-post-overview.svg" alt="GitHub Pagesと独自ドメインでサイトを公開する構成のイメージ図">
 <figcaption>公開構成のイメージ</figcaption>
 </figure>
 
-<h2>なぜ独自ドメインにしたのか</h2>
+<h2>完成形 ― まず全体像を決める</h2>
 
-<p>
-GitHub PagesのURLでも公開は可能ですが、
-ポートフォリオとして運用するなら
-独自ドメインの方が覚えてもらいやすく、
-見栄えも良いと考えました。
-</p>
+<p>最初に決めるのは、どのURLを正とするかです。このサイトでは www の付かない matsu-ops.com を正とし、www.matsu-ops.com へ来たアクセスは正のURLへ寄せる構成にしました。www の付かない形は apex ドメインと呼ばれます。名刺やプロフィールに書くURLが短くなり、覚えてもらいやすいのが理由です。</p>
+<p>役割分担は次のとおりです。ドメインの取得と更新はCloudflare Registrar、名前解決はCloudflare DNS、サイトの配信はGitHub Pagesが担当します。サーバを自分で持たないので、OSの保守もWebサーバの更新もありません。静的なHTMLファイルをリポジトリへ置くだけで公開できるのが、この構成の一番の利点です。</p>
 
-<p>
-また、将来的にブログや技術記事を増やしていくことを考え、
-早い段階で独自ドメインを取得することにしました。
-</p>
+<div class="table-wrap">
+<table>
+<tr><th>要素</th><th>担当するサービス</th><th>役割</th></tr>
+<tr><td>ドメイン取得・更新</td><td>Cloudflare Registrar</td><td>matsu-ops.com の登録と年次更新、WHOIS情報の保護</td></tr>
+<tr><td>DNS</td><td>Cloudflare DNS</td><td>apex のAレコードと www のCNAMEレコードを公開する</td></tr>
+<tr><td>サイト配信</td><td>GitHub Pages</td><td>リポジトリ内のHTMLを配信し、HTTPS証明書も自動で用意する</td></tr>
+<tr><td>正とするURL</td><td>matsu-ops.com</td><td>www 付きは正のURLへリダイレクトさせる</td></tr>
+</table>
+</div>
 
-<h2>利用したサービス</h2>
+<p>独自ドメインにする理由は見栄えだけではありません。GitHub Pagesの既定URLはユーザー名.github.io という形で、後から置き場所を変えるとURLも変わります。独自ドメインを持っておけば、配信先を別のサービスへ移してもURLはそのまま使えます。記事のURLを外部に共有した後でも引っ越しが効く。これは長く続けるつもりのサイトほど効いてくる判断です。</p>
+<p>Cloudflare Registrarを選んだ理由は、更新費用が比較的安く、WHOIS情報保護が標準で利用できること、そして取得したドメインのDNSがそのままCloudflare DNSで管理できることです。登録業者とDNS事業者が同じだと、ネームサーバの委任先を書き換える作業が要りません。設定画面も1か所で済みます。</p>
 
-<ul>
-<li>GitHub Pages</li>
-<li>Cloudflare Registrar</li>
-<li>Cloudflare DNS</li>
-</ul>
+<h2>手順の全体像 ― 両側の設定がそろって初めて動く</h2>
 
-<p>
-Cloudflare Registrarは更新費用が比較的安く、
-WHOIS情報保護も標準で利用できるため採用しました。
-</p>
+<p>独自ドメイン設定で混乱しやすいのは、設定箇所が2か所に分かれていることです。Cloudflare側のDNSレコードは「この名前のアクセスはGitHubへ向かう」という道案内です。GitHub側のCustom domain設定は「この名前で来たアクセスはこのリポジトリのサイトとして応答する」という受け付けの設定です。片方だけでは動きません。DNSだけ整えると、アクセスはGitHubへ届いても、GitHub側がその名前を受け付けていないためエラーになります。逆にGitHub側だけ整えても、名前解決ができないので誰もたどり着けません。</p>
+<p>作業の順番は次の形が安定します。</p>
+<ol>
+<li>ドメインを取得する ― Cloudflare Registrarで取得し、自動更新を有効にする</li>
+<li>DNSレコードを登録する ― apex のAレコード4件と www のCNAMEレコード1件をCloudflare DNSへ入れる</li>
+<li>GitHub側でCustom domainを設定する ― リポジトリのSettingsからPagesを開き、ドメイン名を保存する</li>
+<li>DNS確認と証明書発行を待つ ― GitHubの画面表示が成功に変わるまで待つ</li>
+<li>Enforce HTTPSを有効にする ― http へのアクセスを https へ転送させる</li>
+<li>確認する ― digとブラウザの両方で、名前解決と表示と証明書を見る</li>
+</ol>
+<p>この順番にする理由は、GitHub側が保存のたびにDNSの状態を確認しに行くからです。先にDNSを用意しておけば、GitHub側の確認が早く成功へ変わります。逆の順番でも最終的には同じ状態になりますが、エラー表示を眺める時間が長くなり、どこが悪いのか分からなくなります。</p>
 
-<h2>設定時につまずいたポイント</h2>
+<h2>DNSレコードの実物 ― apexはAレコード4件、wwwはCNAME1件</h2>
 
-<p>
-GitHub PagesのCustom Domain設定後、
-Cloudflare側でDNSレコードを登録する必要があります。
-</p>
+<p>このサイトで実際に登録しているレコードは次の5件です。Cloudflare DNSのレコード一覧画面で、種類と名前と内容とプロキシ状態をこのとおりに入力します。</p>
 
-<p>
-特にCNAMEレコードは、
-GitHubのユーザーURLを指定する必要があり、
-最初は設定内容を誤って登録していました。
-</p>
+<div class="table-wrap">
+<table>
+<tr><th>種類</th><th>名前</th><th>内容</th><th>プロキシ状態</th><th>TTL</th></tr>
+<tr><td>A</td><td>@</td><td>185.199.108.153</td><td>DNS only</td><td>Auto</td></tr>
+<tr><td>A</td><td>@</td><td>185.199.109.153</td><td>DNS only</td><td>Auto</td></tr>
+<tr><td>A</td><td>@</td><td>185.199.110.153</td><td>DNS only</td><td>Auto</td></tr>
+<tr><td>A</td><td>@</td><td>185.199.111.153</td><td>DNS only</td><td>Auto</td></tr>
+<tr><td>CNAME</td><td>www</td><td>matsu-ops0120.github.io</td><td>DNS only</td><td>Auto</td></tr>
+</table>
+</div>
 
-<p>
-DNSの反映には時間がかかるため、
-設定直後に動作しなくても慌てず待つことが重要です。
-</p>
+<p>名前欄の @ は apex 自身、つまり matsu-ops.com そのものを指します。Aレコードは同じ名前に4件登録します。1件だけでも表示されることはありますが、GitHubが案内している4つのアドレスは冗長化のためのものなので、4件すべて入れるのが正しい形です。108から111まで末尾の数字が1つずつ増える並びなので、転記ミスに気づきやすい並びでもあります。</p>
+<p>apex にCNAMEレコードを置けないのはGitHubの制約ではありません。DNSの仕様上、CNAMEは同じ名前の他のレコードと同居できず、apex にはゾーン自身に必要なSOAレコードとNSレコードが必ず存在します。だから apex はAレコードでアドレスを直接書き、サブドメインである www はCNAMEでGitHubのホスト名へ向ける、という使い分けになります。Cloudflareには apex にCNAMEを書くと内部で解決して返す仕組みもありますが、公式案内どおりAレコード4件で揃える方が、後から見たときに意図が読み取りやすくなります。</p>
+<p>www のCNAMEの向き先は、ユーザー名.github.io という形です。ここが最初のつまずきでした。リポジトリ名を後ろに付けたくなるのですが、向き先にリポジトリ名は含めません。https:// のようなスキームも付けません。末尾にスラッシュも付けません。ホスト名だけを書きます。自分の場合は matsu-ops0120.github.io が正解で、ここを誤って登録していたために www 側が解決できませんでした。</p>
 
-<h2>運用コスト</h2>
+<h3>DNS onlyにする理由 ― プロキシは切っておく</h3>
 
-<p>
-今回取得したドメインの年間費用は
-約1,500円程度でした。
-</p>
+<p>Cloudflare DNSでレコードを登録すると、既定ではプロキシが有効になり、オレンジ色の雲のアイコンが表示されます。この構成では5件すべて DNS only、つまり灰色の雲に切り替えます。理由は大きく2つあります。</p>
+<p>1つ目は証明書の発行です。GitHub Pagesは独自ドメイン向けのHTTPS証明書を自動で取得しますが、その際に対象ドメインがGitHubへ向いていることを確認します。プロキシが有効だと、名前解決の結果はCloudflareのアドレスになり、GitHub側から見て自分の配信先へ向いていると確認できません。結果として証明書の発行が進まず、Enforce HTTPSのチェックボックスがいつまでも有効にならない、という状態になります。</p>
+<p>2つ目はリダイレクトの競合です。Cloudflare側の暗号化モードの設定次第では、CloudflareとGitHubの双方が転送を繰り返し、ブラウザにリダイレクトが多すぎるというエラーが出ます。回避策として暗号化モードを厳格な側へ寄せる方法もありますが、個人サイトの規模では、プロキシを切ってGitHub Pagesへ直接届かせる単純な構成の方が、障害時の切り分けが楽です。CDNやWAFの恩恵は受けられませんが、静的サイトの配信速度と防御はGitHub Pages側の基盤でまかなえます。</p>
+<p>TTLは Auto のままにしています。設定変更を頻繁に行うものではないので、短くする理由がありません。逆に、将来配信先を移す予定が決まったら、その数日前にTTLを短くしておくと切り替えが速くなります。</p>
 
-<p>
-GitHub Pages自体は無料で利用できるため、
-個人サイトとしては非常に低コストで運用できます。
-</p>
+<h2>GitHub側の設定 ― Custom domainとCNAMEファイル</h2>
+
+<p>DNSの次はGitHub側です。対象リポジトリのSettingsを開き、左側のメニューからPagesを選びます。Custom domainの欄に matsu-ops.com と入力して保存します。ここでもスキームや末尾のスラッシュは付けず、ドメイン名だけを書きます。</p>
+<p>保存すると、GitHubはリポジトリの公開対象ブランチへ CNAME という名前のファイルを作成します。中身はドメイン名1行だけです。</p>
+
+<pre><code>matsu-ops.com</code></pre>
+
+<p>このファイルが、GitHub側で「このリポジトリのサイトはこの名前で応答する」という宣言になります。手で作成しても同じで、その場合は公開対象のルートに置き、中身はドメイン名だけにします。注意点は、静的サイト生成ツールを使う場合に生成のたびに消えてしまうことです。生成元の置き場所にCNAMEファイルを含めておき、公開物へそのままコピーされる形にしておく必要があります。このファイルが消えると、Custom domain設定も外れた扱いになり、独自ドメインで表示されなくなります。原因が分かりにくいので、公開後にファイルが残っているか一度確認しておくと安心です。</p>
+<p>保存直後は、DNS確認の結果が画面に表示されます。成功すれば緑色の表示に変わります。失敗の表示が出ている間は、まずCloudflare側のレコードの種類と名前と内容とプロキシ状態を見直します。ここで何度も保存し直す必要はありません。DNS側を直せば、時間をおいて確認結果も変わります。</p>
+
+<h2>Enforce HTTPS ― 証明書発行を待ってから有効にする</h2>
+
+<p>DNS確認が成功すると、GitHubは独自ドメイン向けのHTTPS証明書を自動で取得し始めます。証明書の発行元はLet's Encryptです。発行が終わるまでは、Pages設定画面のEnforce HTTPSのチェックボックスが操作できません。これは異常ではなく、待ち状態です。目安として、早ければ数分から数十分、長くても1日程度で有効にできるようになります。</p>
+<p>この待ち時間にやってはいけないのは、Custom domainを削除して登録し直すことです。発行の手続きが最初からやり直しになり、待ち時間が伸びます。プロキシを有効に戻すのも同じで、確認が取れなくなります。やることは、DNSレコードが正しいことをdigで確かめて、あとは待つことです。</p>
+<p>チェックボックスが操作できるようになったら、Enforce HTTPSを有効にします。これで http://matsu-ops.com へのアクセスは https 側へ転送されます。確認はブラウザで http のURLを開き、アドレスバーが https に変わることと、証明書の表示で発行先のドメイン名が matsu-ops.com になっていることを見るのが確実です。</p>
+<p>証明書発行が1日以上進まない場合に疑うのは、CAAレコードです。CAAレコードは証明書を発行してよい認証局を制限するレコードで、登録があるのにLet's Encryptが含まれていないと、GitHub側の発行が静かに失敗します。心当たりがあれば、digでCAAレコードを確認し、letsencrypt.org を許可する内容になっているかを見ます。このあたりのDNSまわりの固め方は、<a href="personal-site-security.html">個人サイトのセキュリティを無料で固める</a>に、SPFやDKIMやDMARCやCAAのレコード例と合わせてまとめています。独自ドメインを設定した直後に読むと、次に何を足せばよいかが分かります。</p>
+
+<h2>確認方法 ― digで名前解決、ブラウザで表示と証明書</h2>
+
+<p>設定が正しいかどうかは、画面の表示だけに頼らず、コマンドでも確認します。digが使える環境なら次の3つで足ります。</p>
+
+<pre><code>dig +short matsu-ops.com A
+dig +short www.matsu-ops.com CNAME
+dig +short @1.1.1.1 matsu-ops.com A</code></pre>
+
+<p>1つ目は apex のAレコードの確認です。185.199.108.153 から 185.199.111.153 までの4件が返れば正解です。Cloudflareのアドレス帯が返ってきたら、プロキシが有効なままです。2つ目は www のCNAMEの確認で、matsu-ops0120.github.io が返れば正解です。3つ目は公開DNSサーバへ直接聞く確認で、自分の環境のキャッシュに古い結果が残っていないかを切り分けられます。3つ目だけ正しい結果が返る場合は、設定は正しく、自分の環境のキャッシュが古いだけです。</p>
+<p>HTTPの応答も確認できます。</p>
+
+<pre><code>curl -I http://matsu-ops.com/
+curl -I https://matsu-ops.com/</code></pre>
+
+<p>Enforce HTTPSが有効なら、1つ目は https への転送を示す応答になり、転送先のURLが表示されます。2つ目は成功を示す応答になります。ブラウザでは、トップページが表示されること、www 付きで開いても正のURLへ寄ること、証明書の警告が出ないことの3点を見ます。表示が古いと感じたら、ブラウザのキャッシュを疑い、プライベートウィンドウで開き直すのが早い切り分けです。</p>
+
+<h2>つまずきと直し方 ― 症状から逆引きする</h2>
+
+<p>実際に誤登録したCNAMEを含め、この構成で起きやすい失敗は型が決まっています。症状から逆引きできるよう表にまとめます。</p>
+
+<div class="table-wrap">
+<table>
+<tr><th>症状</th><th>原因の候補</th><th>直し方</th></tr>
+<tr><td>www だけ表示されない</td><td>CNAMEの向き先にリポジトリ名やスキームを付けた</td><td>向き先をユーザー名.github.io だけにする</td></tr>
+<tr><td>apex が解決できない</td><td>apex にCNAMEを登録しようとした、またはAレコードが不足している</td><td>Aレコード4件を @ に登録する</td></tr>
+<tr><td>Enforce HTTPSが有効にならない</td><td>プロキシが有効で証明書発行の確認が取れていない</td><td>全レコードをDNS onlyにして待つ</td></tr>
+<tr><td>GitHubの404画面が出る</td><td>DNSは届いているがCustom domain設定かCNAMEファイルが合っていない</td><td>Pages設定とCNAMEファイルの中身をドメイン名1行に揃える</td></tr>
+<tr><td>証明書の名前が違うと警告が出る</td><td>証明書発行の途中、またはプロキシ有効のまま</td><td>DNS onlyを確認して発行完了を待つ</td></tr>
+<tr><td>リダイレクトが多すぎると出る</td><td>Cloudflare側とGitHub側の転送が競合している</td><td>プロキシを切る。使う場合は暗号化モードを見直す</td></tr>
+<tr><td>自分の環境だけ古い表示になる</td><td>ブラウザやOSのDNSキャッシュが古い</td><td>公開DNSへdigで聞き、プライベートウィンドウで開く</td></tr>
+</table>
+</div>
+
+<p>自分のCNAME誤登録は、向き先の書き方の思い込みが原因でした。リポジトリのURLを指定するものだと思い込んでいたのです。直し方自体は向き先を書き換えるだけですが、DNSの反映待ちと重なると、直した後もしばらく表示されず、本当に直ったのか判断できません。ここで効くのがdigです。公開DNSへ直接聞けば、自分の環境のキャッシュと切り分けて、登録内容そのものが正しいかを確認できます。反映待ちの不安は、確認手段を持つことでかなり減ります。</p>
+
+<h2>反映時間の目安 ― 待ちは3種類ある</h2>
+
+<p>「DNSの反映には時間がかかる」と一括りにされがちですが、待ちは3種類に分かれます。切り分けて考えると、待つべきか直すべきかの判断ができます。</p>
+
+<div class="table-wrap">
+<table>
+<tr><th>待ちの種類</th><th>目安</th><th>確認方法</th></tr>
+<tr><td>Cloudflare DNSへの登録反映</td><td>数分程度</td><td>公開DNSへdigで聞く</td></tr>
+<tr><td>各環境のキャッシュ更新</td><td>TTL次第で数分から数時間</td><td>自分の環境と公開DNSの結果を比べる</td></tr>
+<tr><td>GitHub側のDNS確認と証明書発行</td><td>数分から数十分、長くて1日程度</td><td>Pages設定画面の表示を見る</td></tr>
+</table>
+</div>
+
+<p>新規取得したドメインでは、古いキャッシュが存在しないため、最初の2つは比較的早く終わります。逆に、既存ドメインの向き先を変更する場合は、変更前のTTLの分だけ古い結果が残ります。移行を計画するなら、変更の数日前にTTLを短くしておくのが定石です。</p>
+<p>大事なのは、待ち時間の間に設定を何度も触らないことです。触るたびに確認の起点がずれ、どこまで進んだのか分からなくなります。digで登録内容が正しいと確認できたら、あとは時間を置いて画面を確認する。それが結局いちばん早い進め方でした。</p>
+
+<h2>運用コスト ― 年約1,500円で収まる内訳</h2>
+
+<p>この構成の費用はドメイン代だけです。内訳は次のとおりです。</p>
+
+<div class="table-wrap">
+<table>
+<tr><th>項目</th><th>費用</th><th>補足</th></tr>
+<tr><td>ドメイン取得・更新</td><td>年約1,500円</td><td>為替や料金改定で多少変わる。自動更新を有効にしておく</td></tr>
+<tr><td>GitHub Pages</td><td>無料</td><td>静的サイトの配信と証明書発行まで含む</td></tr>
+<tr><td>Cloudflare DNS</td><td>無料</td><td>レコード管理とDNSSECなどの基本機能を含む</td></tr>
+<tr><td>HTTPS証明書</td><td>無料</td><td>GitHub側が自動で取得と更新を行う</td></tr>
+</table>
+</div>
+
+<p>月換算で約125円です。個人サイトとしては十分に安く、記事を増やすほど1記事あたりの費用は下がります。費用面で気をつけるのは金額よりも更新忘れです。ドメインの有効期限が切れると、サイトが表示されなくなるだけでなく、第三者に取得される危険もあります。自動更新を有効にし、支払い方法の期限も合わせて確認しておくのが、運用として最低限の備えです。</p>
 
 <figure class="article-figure">
 <img src="images/first-post-future.svg" alt="ブログや技術記事を増やしていくイメージ図">
 <figcaption>記事を増やして育てていくイメージ</figcaption>
 </figure>
 
-<h2>今後やりたいこと</h2>
+<h2>設定後に足したもの ― 公開して終わりにしない</h2>
+
+<p>独自ドメインで表示できるようになった後、このサイトでは次の整備を進めました。アクセス解析としてCloudflare Web Analyticsを入れ、記事のタグ付けと一覧ページを用意し、DNSまわりではDNSSECやメールなりすまし対策のレコードを整えました。どれも無料の範囲でできることです。</p>
+<p>特にDNSまわりは、表示できることと安全であることが別問題です。ドメインを持った瞬間から、そのドメイン名でのメール送信のなりすましや、証明書の不正発行といった攻撃の対象にもなります。設定の詳細は<a href="personal-site-security.html">個人サイトのセキュリティを無料で固める</a>にまとめました。SPFやDKIMやDMARCの段階的な移行手順、CAAレコードの書き方、二要素認証までを、実際の設定値で書いています。独自ドメインを設定した人は、次にその記事のチェック項目を1つずつ潰していくのがおすすめです。</p>
+<p>もう1つ、GitHub側でドメインの所有権確認をしておくと、第三者が同じドメインを自分のGitHub Pagesへ紐付ける乗っ取りを防げます。アカウント設定のPagesからドメインを追加すると、確認用のTXTレコードの値が提示されるので、それをCloudflare DNSへ登録して確認を完了させます。手間は数分で、効果は恒久的です。</p>
+
+<h2>最終チェックリスト</h2>
 
 <ul>
-<li>技術ブログの継続更新</li>
-<li>Cloudflare Analytics導入</li>
-<li>Linux関連記事の追加</li>
-<li>運用改善ノウハウの発信</li>
+<li>apex ― Aレコード4件が @ に登録され、すべてDNS onlyになっている</li>
+<li>www ― CNAMEの向き先がユーザー名.github.io だけになっている</li>
+<li>GitHub側 ― Custom domainにドメイン名が保存され、DNS確認が成功表示になっている</li>
+<li>CNAMEファイル ― 公開対象のルートにあり、中身がドメイン名1行だけになっている</li>
+<li>HTTPS ― Enforce HTTPSが有効で、http から https へ転送される</li>
+<li>確認 ― digで4件のAレコードとCNAMEが返り、ブラウザで証明書警告が出ない</li>
+<li>更新 ― ドメインの自動更新が有効で、支払い方法が有効期限内にある</li>
 </ul>
 
 <h2>まとめ</h2>
 
-<p>
-GitHub PagesとCloudflareを利用することで、
-低コストかつ安全に独自ドメインのポートフォリオサイトを公開できました。
-</p>
-
-<p>
-今後は技術記事を継続的に追加し、
-学習記録や知見の共有の場として活用していきたいと思います。
-</p>
-
+<p>GitHub PagesとCloudflare RegistrarとCloudflare DNSの組み合わせで、年約1,500円の独自ドメインサイトが持てます。作業の核心は、apex のAレコード4件と www のCNAME1件を正しく登録し、プロキシを切ってDNS onlyにすること、そしてGitHub側のCustom domain設定と証明書発行の待ち時間を切り分けて待つことです。</p>
+<p>つまずいたときは、画面を眺めるよりdigで登録内容そのものを確認する方が早く解決します。設定が正しいと分かれば、残りは待つだけです。このサイトはその土台の上で記事を積み重ねてきました。今後も運用設計と監視とサイト運営の記録を続けていきます。</p>
 
 <h2>関連記事</h2>
 
