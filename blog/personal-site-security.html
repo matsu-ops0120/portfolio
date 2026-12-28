@@ -171,6 +171,39 @@ a{
   gap:25px;
   flex-wrap:wrap;
 }
+
+.toc{
+  background:#f5f8fc;
+  border:1px solid #dde6f0;
+  border-radius:12px;
+  padding:18px 22px;
+  margin:30px 0;
+  font-size:.92em;
+  line-height:1.7;
+}
+.toc-title{
+  font-weight:700;
+  margin:0 0 8px;
+}
+.toc ol{
+  margin:0;
+  padding-left:1.4em;
+}
+.toc ol ol{
+  padding-left:1.2em;
+}
+.toc li{
+  margin:2px 0;
+  overflow-wrap:break-word;
+}
+.toc a{
+  color:#333;
+  text-decoration:none;
+}
+.toc a:hover{
+  color:#2563eb;
+  text-decoration:underline;
+}
 </style>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9266479825432186" crossorigin="anonymous"></script>
 </head>
@@ -199,7 +232,23 @@ a{
 <p>ドメインは、サイトの住所であり、メールの差出人であり、検索エンジンや読者からの信頼の置き場所です。ここを悪用されると、自分が何もしていなくても、自分の名前で迷惑メールが送られたり、読者が偽のページへ誘導されたりします。逆に言えば、個人サイトのセキュリティは、高価な製品を買う話ではなく、ドメインとアカウントの設定を正しく固める話です。</p>
 <p>この記事では、私のサイトの実際の構成を例に、具体的な製品名とパラメータまで踏み込んで整理します。レコードの例はすべて example.com に置き換えていますが、設定値の考え方はそのまま使えます。</p>
 
-<h2>前提とする構成 ― この記事の実例</h2>
+<nav class="toc" aria-label="目次">
+<p class="toc-title">目次</p>
+<ol>
+<li><a href="#sec-1">前提とする構成 ― この記事の実例</a></li>
+<li><a href="#sec-2">まずアカウントを固める ― GitHubとCloudflareの入口</a></li>
+<li><a href="#sec-3">SPF ― 送ってよいサーバーを宣言する</a></li>
+<li><a href="#sec-4">DKIM ― 署名で本物だと証明する</a></li>
+<li><a href="#sec-5">DMARC ― 検証に失敗したメールの扱いを指定する</a></li>
+<li><a href="#sec-6">DNSSEC ― DNS応答の改ざんを検知する</a></li>
+<li><a href="#sec-7">CAA ― 証明書を発行できる認証局を制限する</a></li>
+<li><a href="#sec-8">HTTPSを固める ― GitHub PagesとCloudflareの設定</a></li>
+<li><a href="#sec-9">確認ツール ― 設定したら必ず外から見る</a></li>
+<li><a href="#sec-10">点検を習慣にする ― 頻度を決めて回す</a></li>
+</ol>
+</nav>
+
+<h2 id="sec-1">前提とする構成 ― この記事の実例</h2>
 <table>
 <tr><th>役割</th><th>使っている製品</th><th>守るポイント</th></tr>
 <tr><td>ドメイン登録</td><td>Cloudflare Registrar</td><td>自動更新とレジストラロック</td></tr>
@@ -216,7 +265,7 @@ a{
 <figcaption>個人サイトで守る中心は、サーバーではなくドメインとアカウントです。</figcaption>
 </figure>
 
-<h2>まずアカウントを固める ― GitHubとCloudflareの入口</h2>
+<h2 id="sec-2">まずアカウントを固める ― GitHubとCloudflareの入口</h2>
 <p>静的サイトの改ざん経路で最も現実的なのは、管理アカウントの乗っ取りです。GitHubに入られれば表示内容を書き換えられ、Cloudflareに入られればアクセス先そのものを差し替えられます。ここが最優先です。</p>
 <p>GitHub側でやることは次のとおりです。</p>
 <ul>
@@ -230,7 +279,7 @@ a{
 <p>Cloudflare側も二要素認証を有効化し、あわせてドメインの自動更新とレジストラロックを確認します。自動更新は、失効によるドメイン喪失を防ぐ最も安い保険です。レジストラロックは、第三者による移管を止める設定で、Cloudflare Registrarでは標準で有効になっています。支払い方法の有効期限切れで自動更新が失敗する事故もあるため、年に一度は請求先カードの期限も確認します。</p>
 <p>パスワードはサービスごとに変え、使い回さないこと。二要素認証を設定したのに機種変更で自分が入れなくなる事故は個人運用では珍しくないので、復旧手段を二つ持つのが基本です。</p>
 
-<h2>SPF ― 送ってよいサーバーを宣言する</h2>
+<h2 id="sec-3">SPF ― 送ってよいサーバーを宣言する</h2>
 <p>SPFは、そのドメインのメールを送ってよいサーバーをDNSのTXTレコードで宣言する仕組みです。私の構成では送信はAmazon SESだけなので、レコードは1行で済みます。</p>
 <pre><code>example.com.  TXT  "v=spf1 include:amazonses.com ~all"</code></pre>
 <p>末尾の指定が重要です。~all はSoftFailで、宣言外のサーバーからのメールは疑わしいものとして扱ってほしいという意味です。-all はFailで、宣言外は明確に不正という強い宣言になります。送信元がSESだけだと確定できていれば -all が理想ですが、転送メールや外部サービスからの送信が混ざると正規メールまで落ちます。まずは ~all で始め、後述するDMARCレポートで送信元の実態を確認してから -all へ寄せるのが安全です。</p>
@@ -240,7 +289,7 @@ a{
 <pre><code>example.com.  TXT  "v=spf1 -all"</code></pre>
 <p>使っていないドメインこそ、なりすましに使われないよう塞いでおく価値があります。使わなくなった旧ドメインや、取得しただけのドメインはこの形が基本です。</p>
 
-<h2>DKIM ― 署名で本物だと証明する</h2>
+<h2 id="sec-4">DKIM ― 署名で本物だと証明する</h2>
 <p>DKIMは、送信メールに電子署名を付け、受信側がDNSに置かれた公開鍵で検証できるようにする仕組みです。Amazon SESではEasy DKIMという方式が用意されていて、コンソールで有効化するとCNAMEレコードが3件発行されます。それをDNSに登録するだけです。</p>
 <pre><code>selector1._domainkey.example.com.  CNAME  selector1.dkim.amazonses.com.
 selector2._domainkey.example.com.  CNAME  selector2.dkim.amazonses.com.
@@ -254,7 +303,7 @@ selector3._domainkey.example.com.  CNAME  selector3.dkim.amazonses.com.</code></
 <figcaption>SPF、DKIM、DMARCは、メールの差出人が本物かを確かめるための宣言です。</figcaption>
 </figure>
 
-<h2>DMARC ― 検証に失敗したメールの扱いを指定する</h2>
+<h2 id="sec-5">DMARC ― 検証に失敗したメールの扱いを指定する</h2>
 <p>DMARCは、SPFとDKIMの検証に失敗したメールをどう扱ってほしいかを受信側へ伝える宣言です。_dmarcという名前のTXTレコードに書きます。進め方は段階移行が基本で、いきなり厳しくしないことが大切です。</p>
 <p>第一段階は、様子見の p=none です。扱いは変えず、レポートだけ受け取ります。</p>
 <pre><code>_dmarc.example.com.  TXT  "v=DMARC1; p=none; rua=mailto:dmarc@example.com"</code></pre>
@@ -274,7 +323,7 @@ selector3._domainkey.example.com.  CNAME  selector3.dkim.amazonses.com.</code></
 <p>アライメントは、検証を通ったドメインと、差出人として表示されるFromドメインが一致しているかという確認です。SPFやDKIMが通っても、別ドメインのものでは意味がありません。緩やかなrではサブドメインの一致でも可とされ、厳密なsでは完全一致が求められます。送信元がSESだけならsに寄せられますが、外部サービスがサブドメインで署名する構成ではrのままにしておく必要があります。</p>
 <p>メールを送らないドメインでは、最初から p=reject で構いません。SPFの v=spf1 -all と組み合わせると、そのドメインを名乗るメールはすべて不正だと宣言できます。</p>
 
-<h2>DNSSEC ― DNS応答の改ざんを検知する</h2>
+<h2 id="sec-6">DNSSEC ― DNS応答の改ざんを検知する</h2>
 <p>サイトへのアクセスもメールの認証も、土台はDNSの応答です。ここが偽装されると、読者は正しいドメインを入力しても偽のサーバーへ案内されます。DNSSECはDNS応答に署名を付け、改ざんされていないことを確かめられるようにする仕組みです。</p>
 <p>Cloudflare DNSでは、管理画面のDNS設定からDNSSECを有効化できます。手順は次の流れです。</p>
 <ul>
@@ -289,13 +338,13 @@ selector3._domainkey.example.com.  CNAME  selector3.dkim.amazonses.com.</code></
 dig example.com DS</code></pre>
 <p>応答にRRSIGレコードが含まれ、DSレコードが返ってくれば署名は有効です。もう一つはDNSVizというWebツールで、ルートから自分のドメインまでの署名の連鎖を図で確認する方法です。どこで連鎖が切れているかが一目で分かるので、設定直後の確認に向いています。</p>
 
-<h2>CAA ― 証明書を発行できる認証局を制限する</h2>
+<h2 id="sec-7">CAA ― 証明書を発行できる認証局を制限する</h2>
 <p>CAAレコードは、そのドメインのTLS証明書を発行してよい認証局を指定する宣言です。指定外の認証局は証明書を発行できなくなります。GitHub Pagesの証明書はLet's Encryptが発行しているので、次のように書けます。</p>
 <pre><code>example.com.  CAA  0 issue "letsencrypt.org"
 example.com.  CAA  0 issuewild "letsencrypt.org"</code></pre>
 <p>issueは通常の証明書、issuewildはワイルドカード証明書の発行許可です。ワイルドカードを使わないなら、issuewildにセミコロンだけを指定して発行自体を禁止することもできます。証明書を発行する認証局が変わるサービスでは、移行時にCAAの更新を忘れると証明書の更新が失敗します。どの認証局を使っているかを把握したうえで設定してください。</p>
 
-<h2>HTTPSを固める ― GitHub PagesとCloudflareの設定</h2>
+<h2 id="sec-8">HTTPSを固める ― GitHub PagesとCloudflareの設定</h2>
 <p>GitHub Pagesでは、リポジトリ設定のPagesでEnforce HTTPSを有効化します。HTTPでアクセスされた場合もHTTPSへ転送されるようになります。証明書は自動発行と自動更新に任せ、手作業の更新期限を作らないことが大切です。</p>
 <p>Cloudflare側でDNSをプロキシ経由にしている場合は、追加で次の設定が使えます。</p>
 <ul>
@@ -308,7 +357,7 @@ example.com.  CAA  0 issuewild "letsencrypt.org"</code></pre>
 <p>HSTSは強力な反面、設定を誤ると自分のサイトへアクセスできなくなる期間が長引きます。preloadへの登録は取り消しに時間がかかるため、個人サイトでは無理に登録せず、max-ageの範囲で使うのが無難です。</p>
 <p>なお、GitHub Pagesへ向けるレコードはDNSのみのモードが基本です。プロキシ経由にすると証明書の発行や検証で問題が出ることがあるため、構成を変える場合は公式の案内を確認してください。</p>
 
-<h2>確認ツール ― 設定したら必ず外から見る</h2>
+<h2 id="sec-9">確認ツール ― 設定したら必ず外から見る</h2>
 <p>設定は、自分の管理画面で見るだけでは不十分です。外から見てどう判定されるかを確認します。無料で使える定番は次のとおりです。</p>
 <ul>
 <li>MXToolbox ― SPF、DKIM、DMARC、DNSの各レコードを個別に診断できる。SPFのルックアップ回数も表示される</li>
@@ -320,7 +369,7 @@ example.com.  CAA  0 issuewild "letsencrypt.org"</code></pre>
 </ul>
 <p>特にmail-testerは、設定の正しさを実際のメールで確かめられるので、DMARCのポリシーを上げる前の確認に最適です。10点満点で9点以上を目安にし、減点理由を一つずつ潰していきます。</p>
 
-<h2>点検を習慣にする ― 頻度を決めて回す</h2>
+<h2 id="sec-10">点検を習慣にする ― 頻度を決めて回す</h2>
 <p>ここまでの対策は、どれも無料の範囲でできます。大切なのは、一度固めて終わりにしないことです。私の点検リズムは次のとおりです。</p>
 <ul>
 <li>毎月 ― DMARC集計レポートに知らない送信元がないか見る</li>
